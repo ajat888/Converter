@@ -36,6 +36,23 @@
   .pick .grow { flex:1; min-width:0; }
   .pick .sub { color:var(--muted); font-size:12px; }
   .pick .val { white-space:nowrap; font-weight:600; }
+
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    html, body { background:#fff !important; color:#000 !important; padding:0 !important; }
+    body * { visibility:hidden !important; }
+    #result, #result * { visibility:visible !important; }
+    #result { position:absolute; left:0; top:0; width:100%; background:#fff !important; color:#000 !important; border:0 !important; padding:0 !important; margin:0 !important; }
+    #result #csv, #result #print { display:none !important; }
+    #result .muted { color:#555 !important; }
+    #result .sum { color:#000 !important; }
+    #items { max-height:none !important; overflow:visible !important; }
+    .item { padding:5px 0 !important; break-inside:avoid; page-break-inside:avoid; border-bottom:1px solid #ddd !important; }
+    .item .name { color:#000 !important; font-size:12px !important; }
+    .item .sub { color:#555 !important; font-size:10px !important; }
+    .item .val { color:#B00020 !important; font-size:12px !important; }
+    #missing { color:#555 !important; }
+  }
 </style>
 </head>
 <body>
