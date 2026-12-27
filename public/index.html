@@ -31,6 +31,11 @@
   .item .val { color:var(--red); font-weight:700; text-align:right; white-space:nowrap; }
   .sum { font-size:22px; font-weight:700; margin:4px 0; }
   .hidden { display:none; }
+  .pick { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .pick:last-child { border-bottom:0; }
+  .pick .grow { flex:1; min-width:0; }
+  .pick .sub { color:var(--muted); font-size:12px; }
+  .pick .val { white-space:nowrap; font-weight:600; }
 </style>
 </head>
 <body>
@@ -49,19 +54,19 @@
   </div>
 
   <div id="menuForm" class="card">
-    <label for="group">2. Nama grup</label>
-    <input id="group" type="text" value="Ayam Bakar (semua varian)">
+    <label for="group">2. Nama grup (opsional)</label>
+    <input id="group" type="text" placeholder="Misal: Ayam Bakar Lalapan">
 
-    <label for="names">3. Nama menu yang dijumlahkan (satu per baris, sama persis dengan laporan, tidak membedakan huruf besar/kecil)</label>
-    <textarea id="names">Ayam Bakar La.
-Ayam Bakar
-Ayam Bakar x
-ayam bakar La x
-ayam bakar 0
-ayam bakar nasi 1/2
-lalapan</textarea>
+    <label for="search">3. Pilih menu yang dijumlahkan</label>
+    <input id="search" type="text" placeholder="Cari menu...">
+    <div class="row" style="margin-top:8px">
+      <button id="selAll" class="secondary" style="margin:0">Pilih semua</button>
+      <button id="selNone" class="secondary" style="margin:0">Kosongkan</button>
+    </div>
+    <div class="muted" id="selCount" style="margin-top:8px"></div>
+    <div id="menuList" style="margin-top:8px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 10px"></div>
 
-    <div class="row">
+    <div class="row" style="margin-top:12px">
       <input id="openFood" type="checkbox" checked>
       <label for="openFood" style="margin:0;color:var(--text);font-size:14px">Ikutkan item Open Food (menu lama / input manual)</label>
     </div>

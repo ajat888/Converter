@@ -3,6 +3,7 @@
   const R = RekapCore;
   let mode = 'menu';
   let rows = null;
+  let menuItems = [];
   let last = null;
 
   function showErr(msg) {
@@ -18,13 +19,58 @@
     $('result').classList.add('hidden');
     showErr('');
     last = null;
+    updateRunButton();
   }
   $('tabMenu').addEventListener('click', () => setMode('menu'));
   $('tabExp').addEventListener('click', () => setMode('exp'));
 
+  function updateRunButton() {
+    const n = selectedNames().length;
+    $('run').disabled = !rows || (mode === 'menu' && n === 0);
+    $('selCount').textContent = `${n} dari ${menuItems.length} menu dipilih`;
+  }
+
+  function selectedNames() {
+    return [...document.querySelectorAll('#menuList input[type=checkbox]:checked')].map(c => c.value);
+  }
+
+  function renderMenuList() {
+    const q = R.normalize($('search').value);
+    const box = $('menuList');
+    box.innerHTML = '';
+    menuItems
+      .filter(it => !q || R.normalize(it.nama).includes(q))
+      .forEach(it => {
+        const row = document.createElement('label');
+        row.className = 'pick';
+        row.innerHTML = '<input type="checkbox"><div class="grow"><div class="name"></div><div class="sub"></div></div><div class="val"></div>';
+        const cb = row.querySelector('input');
+        cb.value = it.nama;
+        cb.checked = it.selected === true;
+        cb.addEventListener('change', () => { it.selected = cb.checked; updateRunButton(); });
+        row.querySelector('.name').textContent = it.nama;
+        row.querySelector('.sub').textContent = `${it.porsi.toLocaleString('id-ID')} porsi • ${it.kategori || '-'} • ${it.kode}`;
+        row.querySelector('.val').textContent = R.rupiah(it.nilai);
+        box.appendChild(row);
+      });
+    updateRunButton();
+  }
+
+  $('search').addEventListener('input', renderMenuList);
+  $('selAll').addEventListener('click', () => {
+    const q = R.normalize($('search').value);
+    menuItems.forEach(it => { if (!q || R.normalize(it.nama).includes(q)) it.selected = true; });
+    renderMenuList();
+  });
+  $('selNone').addEventListener('click', () => {
+    menuItems.forEach(it => { it.selected = false; });
+    renderMenuList();
+  });
+
   $('file').addEventListener('change', async (ev) => {
     const f = ev.target.files[0];
     rows = null;
+    menuItems = [];
     $('run').disabled = true;
     $('result').classList.add('hidden');
     showErr('');
@@ -38,7 +84,13 @@
       }
       rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, raw: true });
       $('fileInfo').textContent = `${f.name} • ${rows.length} baris`;
-      $('run').disabled = false;
+      if (mode === 'menu') {
+        const l = R.listItems(rows);
+        if (l.error) { showErr(l.error); rows = null; return; }
+        menuItems = l.items.map(it => ({ ...it, selected: false }));
+        renderMenuList();
+      }
+      updateRunButton();
     } catch (err) {
       showErr('File tidak bisa dibaca: ' + err.message);
     }
@@ -51,13 +103,13 @@
   });
 
   function runMenu() {
-    const names = $('names').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const names = selectedNames();
     const res = R.summarize(rows, names, { includeOpenFood: $('openFood').checked });
     if (res.error) { showErr(res.error); return; }
     last = { type: 'menu', ...res };
-    $('groupLabel').textContent = $('group').value;
+    $('groupLabel').textContent = $('group').value.trim() || 'Total menu terpilih';
     $('sum').textContent = R.rupiah(res.totalNilai);
-    $('sumSub').textContent = `${res.totalPorsi.toLocaleString('id-ID')} porsi terjual`;
+    $('sumSub').textContent = `${res.totalPorsi.toLocaleString('id-ID')} porsi terjual • ${names.length} menu`;
     fillList(res.items.map(it => ({
       name: it.nama,
       sub: `${it.porsi.toLocaleString('id-ID')} porsi • ${it.kategori || '-'} • ${it.kode}`,
@@ -106,7 +158,7 @@
     if (last.type === 'menu') {
       lines.push(['Nama', 'Kode', 'Kategori', 'Porsi', 'Total'].map(esc).join(','));
       last.items.forEach(it => lines.push([it.nama, it.kode, it.kategori, it.porsi, it.nilai].map(esc).join(',')));
-      lines.push([`TOTAL ${$('group').value}`, '', '', last.totalPorsi, last.totalNilai].map(esc).join(','));
+      lines.push([`TOTAL ${$('groupLabel').textContent}`, '', '', last.totalPorsi, last.totalNilai].map(esc).join(','));
     } else {
       lines.push(['Kategori', 'Jumlah transaksi', 'Total'].map(esc).join(','));
       last.items.forEach(it => lines.push([it.nama, it.count, it.total].map(esc).join(',')));
@@ -120,4 +172,5 @@
   });
 
   $('print').addEventListener('click', () => window.print());
+  setMode('menu');
 })();

@@ -74,6 +74,34 @@
   }
 
 
+
+  // Daftar semua menu di laporan item (untuk ditampilkan sebagai pilihan).
+  function listItems(rows) {
+    const hi = findHeader(rows);
+    if (hi < 0) return { error: 'Kolom "Nama", "Jumlah", dan "Total" tidak ditemukan. Pastikan file adalah Laporan Item Sales.' };
+    const header = rows[hi].map(normalize);
+    const col = {
+      kode: header.indexOf('kode'),
+      nama: header.indexOf('nama'),
+      kategori: header.indexOf('kategori'),
+      jumlah: header.indexOf('jumlah'),
+      total: header.indexOf('total') >= 0 ? header.indexOf('total') : header.indexOf('subtotal'),
+    };
+    const map = new Map();
+    for (let i = hi + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const nama = String(r[col.nama] == null ? '' : r[col.nama]).trim();
+      if (!nama) continue;
+      const key = normalize(nama);
+      if (!map.has(key)) map.set(key, { nama, kode: String(r[col.kode] || '-'), kategori: String(r[col.kategori] || ''), porsi: 0, nilai: 0 });
+      const it = map.get(key);
+      it.porsi += toNumber(r[col.jumlah]);
+      it.nilai += toNumber(r[col.total]);
+    }
+    const items = [...map.values()].sort((a, b) => b.nilai - a.nilai);
+    return { items };
+  }
+
   // Rekap pengeluaran dari sheet kas (kolom: Kategori, Sub kategori, IDR, Pendapatan/Pengeluaran)
   function findExpenseHeader(rows) {
     for (let i = 0; i < rows.length; i++) {
@@ -128,5 +156,5 @@
     return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
-  return { findHeader, summarize, summarizeExpense, rupiah, normalize };
+  return { findHeader, listItems, summarize, summarizeExpense, rupiah, normalize };
 });
