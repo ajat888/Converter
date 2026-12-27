@@ -73,9 +73,60 @@
     return { items, totalPorsi, totalNilai, notFound };
   }
 
+
+  // Rekap pengeluaran dari sheet kas (kolom: Kategori, Sub kategori, IDR, Pendapatan/Pengeluaran)
+  function findExpenseHeader(rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const cells = (rows[i] || []).map(normalize);
+      if (cells.includes('idr') && cells.includes('pendapatan/pengeluaran')) return i;
+    }
+    return -1;
+  }
+
+  function summarizeExpense(rows) {
+    const hi = findExpenseHeader(rows);
+    if (hi < 0) {
+      return { error: 'Kolom "IDR" dan "Pendapatan/Pengeluaran" tidak ditemukan. Pastikan file adalah laporan kas.' };
+    }
+    const h = rows[hi].map(normalize);
+    const c = {
+      tgl: h.indexOf('tanggal'),
+      kat: h.indexOf('kategori'),
+      sub: h.indexOf('sub kategori'),
+      idr: h.indexOf('idr'),
+      jenis: h.indexOf('pendapatan/pengeluaran'),
+    };
+    const groups = new Map();
+    let totalOut = 0, totalIn = 0, count = 0;
+    const dates = [];
+    for (let i = hi + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const jenis = normalize(r[c.jenis]);
+      const nilai = toNumber(r[c.idr]);
+      if (!nilai) continue;
+      if (jenis === 'pendapatan') { totalIn += nilai; continue; }
+      if (jenis !== 'pengeluaran') continue;
+      const nama = normalize(r[c.sub]) || normalize(r[c.kat]) || 'lainnya';
+      if (!groups.has(nama)) groups.set(nama, { nama, count: 0, total: 0 });
+      const g = groups.get(nama);
+      g.count += 1;
+      g.total += nilai;
+      totalOut += nilai;
+      count += 1;
+      if (r[c.tgl] instanceof Date) dates.push(r[c.tgl]);
+    }
+    const items = [...groups.values()]
+      .map(g => ({ nama: g.nama.charAt(0).toUpperCase() + g.nama.slice(1), count: g.count, total: g.total }))
+      .sort((a, b) => b.total - a.total);
+    const periode = dates.length
+      ? [new Date(Math.min(...dates)), new Date(Math.max(...dates))]
+      : null;
+    return { items, totalOut, totalIn, count, periode };
+  }
+
   function rupiah(n) {
     return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
-  return { findHeader, summarize, rupiah, normalize };
+  return { findHeader, summarize, summarizeExpense, rupiah, normalize };
 });

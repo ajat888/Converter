@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rekap Penjualan per Menu</title>
+<title>Rekap Penjualan & Pengeluaran</title>
 <style>
   :root { color-scheme: light dark; --bg:#F3F5F8; --card:#fff; --line:#E5E7EB; --text:#1F2937; --muted:#6B7280; --red:#E0163F; --btn:#1F2937; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#111827; --card:#1F2937; --line:#374151; --text:#F9FAFB; --muted:#9CA3AF; } }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111827; --card:#1F2937; --line:#374151; --text:#F9FAFB; --muted:#9CA3AF; --btn:#F9FAFB; } }
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
   .wrap { max-width: 640px; margin: 0 auto; }
@@ -16,8 +16,12 @@
   input[type=text], textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--text); font:inherit; }
   textarea { min-height: 150px; font-size: 14px; }
   .row { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; }
-  button { background:var(--btn); color:#fff; border:0; border-radius:8px; padding:10px 14px; font:inherit; font-weight:600; width:100%; margin-top:10px; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tabs button { flex:1; background:transparent; color:var(--text); border:1px solid var(--line); margin-top:0; }
+  .tabs button.active { background:var(--btn); color:var(--bg); border-color:var(--btn); }
+  button { background:var(--btn); color:var(--bg); border:0; border-radius:8px; padding:10px 14px; font:inherit; font-weight:600; width:100%; margin-top:10px; }
   button.secondary { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.5; }
   .muted { color:var(--muted); font-size:13px; }
   .err { color:var(--red); font-size:14px; }
   .item { display:flex; justify-content:space-between; align-items:center; padding:12px 4px; border-bottom:1px solid var(--line); }
@@ -31,15 +35,20 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Rekap Penjualan per Menu</h1>
+  <h1>Rekap Penjualan & Pengeluaran</h1>
+
+  <div class="tabs">
+    <button id="tabMenu" class="active">Penjualan per Menu</button>
+    <button id="tabExp">Pengeluaran</button>
+  </div>
 
   <div class="card">
-    <label for="file">1. Pilih laporan Item Sales (.xls atau .html)</label>
+    <label for="file">1. Pilih file laporan</label>
     <input id="file" type="file" accept=".xls,.xlsx,.html,.htm">
     <div id="fileInfo" class="muted"></div>
   </div>
 
-  <div class="card">
+  <div id="menuForm" class="card">
     <label for="group">2. Nama grup</label>
     <input id="group" type="text" value="Ayam Bakar (semua varian)">
 
@@ -56,7 +65,9 @@ lalapan</textarea>
       <input id="openFood" type="checkbox" checked>
       <label for="openFood" style="margin:0;color:var(--text);font-size:14px">Ikutkan item Open Food (menu lama / input manual)</label>
     </div>
+  </div>
 
+  <div class="card">
     <button id="run" disabled>Hitung</button>
   </div>
 
@@ -65,14 +76,15 @@ lalapan</textarea>
   <div id="result" class="card hidden">
     <div class="muted" id="groupLabel"></div>
     <div class="sum" id="sum"></div>
-    <div class="muted" id="sumPorsi"></div>
+    <div class="muted" id="sumSub"></div>
     <div id="items" style="margin-top:10px"></div>
     <div id="missing" class="muted" style="margin-top:10px"></div>
     <button id="csv" class="secondary">Unduh CSV</button>
+    <button id="print" class="secondary">Cetak / Simpan PDF</button>
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="xlsx.full.min.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>

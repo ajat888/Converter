@@ -1,13 +1,26 @@
 (function () {
   const $ = id => document.getElementById(id);
+  const R = RekapCore;
+  let mode = 'menu';
   let rows = null;
   let last = null;
 
   function showErr(msg) {
-    const e = $('err');
-    e.textContent = msg || '';
-    e.classList.toggle('hidden', !msg);
+    $('err').textContent = msg || '';
+    $('err').classList.toggle('hidden', !msg);
   }
+
+  function setMode(m) {
+    mode = m;
+    $('tabMenu').classList.toggle('active', m === 'menu');
+    $('tabExp').classList.toggle('active', m === 'exp');
+    $('menuForm').classList.toggle('hidden', m !== 'menu');
+    $('result').classList.add('hidden');
+    showErr('');
+    last = null;
+  }
+  $('tabMenu').addEventListener('click', () => setMode('menu'));
+  $('tabExp').addEventListener('click', () => setMode('exp'));
 
   $('file').addEventListener('change', async (ev) => {
     const f = ev.target.files[0];
@@ -18,15 +31,12 @@
     if (!f) return;
     try {
       let wb;
-      const isHtml = /\.html?$/i.test(f.name);
-      if (isHtml) {
-        const text = await f.text();
-        wb = XLSX.read(text, { type: 'string' });
+      if (/\.html?$/i.test(f.name)) {
+        wb = XLSX.read(await f.text(), { type: 'string', cellDates: true });
       } else {
-        const buf = await f.arrayBuffer();
-        wb = XLSX.read(buf, { type: 'array' });
+        wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
       }
-      rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null });
+      rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, raw: true });
       $('fileInfo').textContent = `${f.name} • ${rows.length} baris`;
       $('run').disabled = false;
     } catch (err) {
@@ -36,43 +46,78 @@
 
   $('run').addEventListener('click', () => {
     if (!rows) return;
-    const names = $('names').value.split('\n').map(s => s.trim()).filter(Boolean);
-    const res = RekapCore.summarize(rows, names, { includeOpenFood: $('openFood').checked });
-    if (res.error) { showErr(res.error); $('result').classList.add('hidden'); return; }
     showErr('');
-    last = res;
-    const R = RekapCore;
+    if (mode === 'menu') runMenu(); else runExp();
+  });
+
+  function runMenu() {
+    const names = $('names').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const res = R.summarize(rows, names, { includeOpenFood: $('openFood').checked });
+    if (res.error) { showErr(res.error); return; }
+    last = { type: 'menu', ...res };
     $('groupLabel').textContent = $('group').value;
     $('sum').textContent = R.rupiah(res.totalNilai);
-    $('sumPorsi').textContent = `${res.totalPorsi.toLocaleString('id-ID')} porsi terjual`;
+    $('sumSub').textContent = `${res.totalPorsi.toLocaleString('id-ID')} porsi terjual`;
+    fillList(res.items.map(it => ({
+      name: it.nama,
+      sub: `${it.porsi.toLocaleString('id-ID')} porsi • ${it.kategori || '-'} • ${it.kode}`,
+      val: R.rupiah(it.nilai),
+    })));
+    $('missing').textContent = res.notFound.length ? 'Tidak ditemukan di laporan: ' + res.notFound.join(', ') : '';
+  }
 
+  function runExp() {
+    const res = R.summarizeExpense(rows);
+    if (res.error) { showErr(res.error); return; }
+    last = { type: 'exp', ...res };
+    $('groupLabel').textContent = 'Ringkasan Pengeluaran';
+    $('sum').textContent = R.rupiah(res.totalOut);
+    const periode = res.periode
+      ? ' • ' + res.periode.map(d => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })).join(' – ')
+      : '';
+    $('sumSub').textContent = `${res.count.toLocaleString('id-ID')} transaksi • pendapatan ${R.rupiah(res.totalIn)}${periode}`;
+    fillList(res.items.map(it => ({
+      name: it.nama,
+      sub: `${it.count} transaksi`,
+      val: '- ' + R.rupiah(it.total),
+    })));
+    $('missing').textContent = '';
+  }
+
+  function fillList(data) {
     const list = $('items');
     list.innerHTML = '';
-    res.items.forEach(it => {
+    data.forEach(d => {
       const div = document.createElement('div');
       div.className = 'item';
-      div.innerHTML = `<div><div class="name"></div><div class="sub"></div></div><div class="val"></div>`;
-      div.querySelector('.name').textContent = it.nama;
-      div.querySelector('.sub').textContent = `${it.porsi.toLocaleString('id-ID')} porsi • ${it.kategori || '-'} • ${it.kode}`;
-      div.querySelector('.val').textContent = R.rupiah(it.nilai);
+      div.innerHTML = '<div><div class="name"></div><div class="sub"></div></div><div class="val"></div>';
+      div.querySelector('.name').textContent = d.name;
+      div.querySelector('.sub').textContent = d.sub;
+      div.querySelector('.val').textContent = d.val;
       list.appendChild(div);
     });
-    $('missing').textContent = res.notFound.length
-      ? 'Tidak ditemukan di laporan: ' + res.notFound.join(', ')
-      : '';
     $('result').classList.remove('hidden');
-  });
+  }
 
   $('csv').addEventListener('click', () => {
     if (!last) return;
     const esc = v => `"${String(v).replace(/"/g, '""')}"`;
-    const lines = [['Nama', 'Kode', 'Kategori', 'Porsi', 'Total'].map(esc).join(',')];
-    last.items.forEach(it => lines.push([it.nama, it.kode, it.kategori, it.porsi, it.nilai].map(esc).join(',')));
-    lines.push([`TOTAL ${$('group').value}`, '', '', last.totalPorsi, last.totalNilai].map(esc).join(','));
+    const lines = [];
+    if (last.type === 'menu') {
+      lines.push(['Nama', 'Kode', 'Kategori', 'Porsi', 'Total'].map(esc).join(','));
+      last.items.forEach(it => lines.push([it.nama, it.kode, it.kategori, it.porsi, it.nilai].map(esc).join(',')));
+      lines.push([`TOTAL ${$('group').value}`, '', '', last.totalPorsi, last.totalNilai].map(esc).join(','));
+    } else {
+      lines.push(['Kategori', 'Jumlah transaksi', 'Total'].map(esc).join(','));
+      last.items.forEach(it => lines.push([it.nama, it.count, it.total].map(esc).join(',')));
+      lines.push(['TOTAL PENGELUARAN', last.count, last.totalOut].map(esc).join(','));
+    }
     const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'rekap-menu.csv';
+    a.download = last.type === 'menu' ? 'rekap-menu.csv' : 'rekap-pengeluaran.csv';
     a.click();
   });
+
+  $('print').addEventListener('click', () => window.print());
 })();
